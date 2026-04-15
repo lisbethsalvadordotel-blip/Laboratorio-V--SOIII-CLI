@@ -1,0 +1,176 @@
+Comandos utilizados, práctica laboratorio 5.1:
+Alta Disponibilidad y Clustering
+
+SINCRONIZACIÓN DE CARPETAS CON RSYNC
+
+============================================
+
+# Usaremos dos máquinas Rocky Linux:
+# - Servidor primario: donde se crean los archivos
+# - Servidor secundario: donde se recibirá la sincronización
+
+------------------------------------------------------------
+
+# Instalar rsync en ambos servidores:
+
+sudo dnf install rsync -y
+
+------------------------------------------------------------
+
+# (Opcional pero recomendado) Crear llave SSH en el servidor primario
+# para conectarse al secundario sin contraseña:
+
+ssh-keygen
+
+# Copiar la llave pública al servidor secundario:
+
+ssh-copy-id usuario@192.168.1.100
+
+# EJEMPLO:
+# ssh-copy-id lis@192.168.1.100
+
+------------------------------------------------------------
+
+# En el servidor primario, crear la carpeta que se va a sincronizar:
+
+mkdir ~/archivos
+
+# Entrar a la carpeta:
+
+cd ~/archivos
+
+# Crear 100 archivos con touch:
+
+touch Archivo{1..100}.txt
+
+# Verificar que fueron creados:
+
+ls
+
+------------------------------------------------------------
+
+# En el servidor secundario, crear la carpeta de destino:
+
+mkdir ~/sync
+
+------------------------------------------------------------
+
+# Desde el servidor primario, sincronizar el contenido de la carpeta hacia el servidor secundario:
+
+rsync -avz ~/archivos/ usuario@192.168.1.100:~/sync/
+
+# EJEMPLO:
+# rsync -avz ~/archivos/ lis@192.168.1.100:~/sync/
+
+# NOTA:
+# La barra "/" al final de ~/archivos/ indica que se copiará el contenido de la carpeta.
+
+------------------------------------------------------------
+
+# En el servidor secundario, verificar que los archivos fueron copiados:
+
+cd ~/sync
+ls
+
+------------------------------------------------------------
+
+# En el servidor primario, crear un script de sincronización:
+
+nano ~/script.sh
+
+# Dentro del script pegar:
+
+#!/bin/bash
+rsync -avz /home/$(whoami)/archivos/ usuario@192.168.1.100:/home/usuario/sync/
+
+# EJEMPLO:
+# rsync -avz /home/lis/archivos/ lis@192.168.1.100:/home/lis/sync/
+
+# Guardar:
+# Ctrl + O → Enter → Ctrl + X
+
+------------------------------------------------------------
+
+# Dar permisos de ejecución al script:
+
+chmod +x ~/script.sh
+
+------------------------------------------------------------
+
+# Crear tarea cron para ejecutar el script cada 1 minuto:
+
+crontab -e
+
+# Agregar la línea:
+
+* * * * * /home/usuario/script.sh
+
+# EJEMPLO:
+# * * * * * /home/lis/script.sh
+
+# Guardar y salir:
+# ESC → :wq
+
+------------------------------------------------------------
+
+# Verificar que la tarea cron quedó registrada:
+
+crontab -l
+
+------------------------------------------------------------
+
+# Comprobar funcionamiento:
+# En el servidor primario, crear nuevos archivos en la carpeta sincronizada:
+
+cd ~/archivos
+touch SDnorte{1..10}.txt
+
+# Verificar que se crearon:
+
+ls
+
+------------------------------------------------------------
+
+# Esperar 1 minuto y revisar en el servidor secundario:
+
+cd ~/sync
+ls
+
+# Si aparecen los archivos SDnorte1.txt hasta SDnorte10.txt,
+# significa que la sincronización automática funcionó correctamente.
+
+------------------------------------------------------------
+
+# COMANDOS CLAVE
+
+rsync -avz origen destino      → sincronizar archivos
+ssh-keygen                     → generar llave SSH
+ssh-copy-id                    → copiar llave pública
+crontab -e                     → editar tareas programadas
+crontab -l                     → listar tareas programadas
+
+------------------------------------------------------------
+
+# NOTAS IMPORTANTES
+
+# - rsync debe estar instalado en ambos servidores
+# - ambos servidores deben tener conectividad por red
+# - si se usa SSH con llave, la sincronización será automática
+# - la carpeta destino debe existir en el servidor secundario
+# - usar "/" al final de la carpeta origen para copiar su contenido
+
+------------------------------------------------------------
+
+# ERRORES COMUNES
+
+# Si rsync no conecta:
+ping 192.168.1.100
+
+# Si pide contraseña cada vez:
+revisar ssh-keygen y ssh-copy-id
+
+# Si cron no ejecuta:
+crontab -l
+
+# Si los archivos no aparecen:
+verificar ruta origen y ruta destino

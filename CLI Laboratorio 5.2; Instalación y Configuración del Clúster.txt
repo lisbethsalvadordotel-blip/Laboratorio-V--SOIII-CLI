@@ -1,0 +1,151 @@
+Comandos utilizados, práctica laboratorio 5.2:
+Alta Disponibilidad y Clustering
+
+INSTALACIÓN Y CONFIGURACIÓN DEL CLÚSTER
+
+============================================
+
+# CONFIGURACIÓN DE RED
+
+# Nodo 1 (principal): 192.168.100.17
+# Nodo 2 (secundario): 192.168.100.204
+# IP flotante: 192.168.100.200
+
+------------------------------------------------------------
+
+# EN AMBOS SERVIDORES
+
+# Instalar repositorios necesarios
+
+sudo dnf install -y epel-release
+sudo dnf config-manager --set-enabled highavailability
+
+------------------------------------------------------------
+
+# Instalar Pacemaker y PCS
+
+sudo dnf install -y pacemaker pcs
+
+------------------------------------------------------------
+
+# Habilitar e iniciar servicio pcsd
+
+sudo systemctl enable pcsd
+sudo systemctl start pcsd
+
+------------------------------------------------------------
+
+# Configurar contraseña del usuario hacluster
+
+sudo passwd hacluster
+
+# (Debe ser la misma en ambos servidores)
+
+------------------------------------------------------------
+
+# Abrir servicio en firewall
+
+sudo firewall-cmd --permanent --add-service=high-availability
+sudo firewall-cmd --reload
+
+------------------------------------------------------------
+
+# EN UN SOLO SERVIDOR (Nodo 1)
+
+# Autenticar nodos
+
+sudo pcs host auth 192.168.100.17 192.168.100.204 -u hacluster
+
+------------------------------------------------------------
+
+# Crear clúster
+
+sudo pcs cluster setup cluster-lis 192.168.100.17 192.168.100.204
+
+------------------------------------------------------------
+
+# Iniciar y habilitar clúster
+
+sudo pcs cluster enable --all
+sudo pcs cluster start --all
+
+------------------------------------------------------------
+
+# Verificar estado
+
+sudo pcs status
+
+------------------------------------------------------------
+
+# Desactivar STONITH (laboratorio)
+
+sudo pcs property set stonith-enabled=false
+
+# Desactivar quorum (importante en 2 nodos)
+
+sudo pcs property set no-quorum-policy=ignore
+
+------------------------------------------------------------
+
+# Crear IP flotante
+
+sudo pcs resource create IP_Flotante ocf:heartbeat:IPaddr2 ip=192.168.100.200 cidr_netmask=24 op monitor interval=30s
+
+------------------------------------------------------------
+
+# Verificar recursos
+
+sudo pcs status
+sudo pcs resource show
+
+------------------------------------------------------------
+
+# PRUEBA DE ALTA DISPONIBILIDAD
+
+# Desde otra máquina o host:
+
+ping 192.168.100.200
+
+------------------------------------------------------------
+
+# Mientras el ping está activo, reiniciar uno de los nodos:
+
+sudo reboot
+
+# Verificar que el ping no se caiga
+
+# Luego reiniciar el otro nodo y repetir prueba
+
+------------------------------------------------------------
+
+# RESULTADO ESPERADO
+
+# - La IP flotante (192.168.100.200) se mueve entre nodos
+# - El ping se mantiene activo
+# - El servicio sigue funcionando
+
+------------------------------------------------------------
+
+# COMANDOS CLAVE
+
+sudo pcs status
+sudo pcs resource show
+sudo pcs cluster start --all
+sudo pcs cluster enable --all
+
+------------------------------------------------------------
+
+# NOTAS IMPORTANTES
+
+# - Ambos servidores deben estar en modo Bridge
+# - Ambos deben tener conectividad entre sí (ping)
+# - La IP flotante debe estar libre
+# - La contraseña de hacluster debe ser igual en ambos nodos
+
+------------------------------------------------------------
+
+# VERIFICACIÓN FINAL
+
+ping 192.168.100.200
+
+# Si responde constantemente → clúster funcionando correctamente

@@ -1,0 +1,207 @@
+Comandos utilizados, práctica laboratorio 5.3:
+Alta Disponibilidad y Clustering
+
+CLÚSTER DE ALTA DISPONIBILIDAD HTTP
+
+============================================
+
+# CONFIGURACIÓN DE RED
+
+# Server1: 192.168.100.17
+# Server2: 192.168.100.204
+# IP flotante: 192.168.100.200
+
+------------------------------------------------------------
+
+# EN AMBOS SERVIDORES
+
+# Instalar Apache
+
+sudo dnf install httpd -y
+
+# Abrir servicio HTTP en el firewall
+
+sudo firewall-cmd --permanent --add-service=http
+sudo firewall-cmd --reload
+
+# Habilitar e iniciar Apache
+
+sudo systemctl enable httpd
+sudo systemctl start httpd
+sudo systemctl status httpd
+
+------------------------------------------------------------
+
+# CONFIGURACIÓN DE LA PÁGINA EN SERVER1 (192.168.100.17)
+
+echo "<h1>Servidor 1 - IP: 192.168.100.17</h1>" | sudo tee /var/www/html/index.html
+
+# Verificar contenido
+
+cat /var/www/html/index.html
+
+------------------------------------------------------------
+
+# CONFIGURACIÓN DE LA PÁGINA EN SERVER2 (192.168.100.204)
+
+echo "<h1>Servidor 2 - IP: 192.168.100.204</h1>" | sudo tee /var/www/html/index.html
+
+# Verificar contenido
+
+cat /var/www/html/index.html
+
+------------------------------------------------------------
+
+# EN AMBOS SERVIDORES
+
+# Instalar Keepalived
+
+sudo dnf install keepalived -y
+
+# Abrir protocolo VRRP en firewall (si es necesario en laboratorio)
+
+sudo firewall-cmd --permanent --add-rich-rule='rule protocol value="vrrp" accept'
+sudo firewall-cmd --reload
+
+------------------------------------------------------------
+
+# CONFIGURACIÓN DE KEEPALIVED EN SERVER1 (MASTER)
+
+sudo nano /etc/keepalived/keepalived.conf
+
+# Pegar este contenido en SERVER1:
+
+vrrp_instance VI_1 {
+    state MASTER
+    interface ens160
+    virtual_router_id 51
+    priority 100
+    advert_int 1
+    authentication {
+        auth_type PASS
+        auth_pass 12345
+    }
+    virtual_ipaddress {
+        192.168.100.200
+    }
+}
+
+------------------------------------------------------------
+
+# CONFIGURACIÓN DE KEEPALIVED EN SERVER2 (BACKUP)
+
+sudo nano /etc/keepalived/keepalived.conf
+
+# Pegar este contenido en SERVER2:
+
+vrrp_instance VI_1 {
+    state BACKUP
+    interface ens160
+    virtual_router_id 51
+    priority 90
+    advert_int 1
+    authentication {
+        auth_type PASS
+        auth_pass 12345
+    }
+    virtual_ipaddress {
+        192.168.100.200
+    }
+}
+
+------------------------------------------------------------
+
+# EN AMBOS SERVIDORES
+
+# Habilitar e iniciar Keepalived
+
+sudo systemctl enable keepalived
+sudo systemctl start keepalived
+sudo systemctl status keepalived
+
+------------------------------------------------------------
+
+# Reiniciar Apache para asegurar que esté funcionando
+
+sudo systemctl restart httpd
+sudo systemctl status httpd
+
+------------------------------------------------------------
+
+# VERIFICAR EN QUÉ SERVIDOR ESTÁ LA IP FLOTANTE
+
+ip a
+
+# Debe aparecer 192.168.100.200 en el servidor MASTER activo
+
+------------------------------------------------------------
+
+# PRUEBA DESDE EL NAVEGADOR
+
+# Abrir en el host:
+http://192.168.100.200
+
+# Debe mostrar:
+# "Servidor 1 - IP: 192.168.100.17"
+# o
+# "Servidor 2 - IP: 192.168.100.204"
+
+------------------------------------------------------------
+
+# PRUEBA DE ALTA DISPONIBILIDAD
+
+# Mientras accedes desde el navegador o haces ping a la IP flotante:
+
+ping 192.168.100.200
+
+# Apagar o reiniciar el servidor MASTER:
+
+sudo reboot
+
+# Verificar que la IP flotante pase al BACKUP
+# y que en el navegador siga cargando el sitio web
+
+------------------------------------------------------------
+
+# RESULTADO ESPERADO
+
+# - El navegador debe seguir abriendo http://192.168.100.200
+# - Si cae Server1, debe responder Server2
+# - La IP flotante debe moverse automáticamente
+# - El ping debe mantenerse o perderse mínimamente
+
+------------------------------------------------------------
+
+# COMANDOS CLAVE
+
+sudo systemctl status httpd
+sudo systemctl status keepalived
+ip a
+ping 192.168.100.200
+
+------------------------------------------------------------
+
+# NOTAS IMPORTANTES
+
+# - La interfaz puede no llamarse ens160, verificar con: ip a
+# - Ambos servidores deben estar en modo Bridge
+# - Apache debe estar activo en ambos
+# - Keepalived debe usar la misma virtual_router_id
+# - La auth_pass debe ser igual en ambos servidores
+# - La IP flotante debe estar libre y en la misma red
+
+------------------------------------------------------------
+
+# ERRORES COMUNES
+
+# Si no abre en navegador:
+sudo systemctl status httpd
+
+# Si la IP flotante no aparece:
+sudo systemctl status keepalived
+
+# Si ens160 no existe:
+ip a
+
+# Si no hay failover:
+verificar prioridad, auth_pass y virtual_router_id
